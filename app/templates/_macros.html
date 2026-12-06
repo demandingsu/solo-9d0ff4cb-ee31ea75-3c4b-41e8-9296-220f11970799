@@ -1,0 +1,49 @@
+{# 漏修时段表：逐行给出成片时段与原片出处 #}
+{% macro gap_table(gaps) %}
+<div class="table-scroll">
+<table class="data-table gap-table">
+  <thead>
+    <tr>
+      <th style="width:92px">类型</th>
+      <th style="width:210px">漏修成片时段</th>
+      <th style="width:80px">时长</th>
+      <th>原素材 / 禁用出处</th>
+      <th style="width:170px">原片区间</th>
+      <th style="width:260px">引用映射（原片→成片）</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for g in gaps %}
+    <tr class="gap-row kind-{{ g.kind }}">
+      <td><span class="badge badge-{{ g.kind }}">{{ g.gap_label }}</span></td>
+      <td class="mono strong">{{ g.film_start|fmt }} <span class="muted">–</span> {{ g.film_end|fmt }}</td>
+      <td class="mono muted">{{ g.duration|fmt_dur }}</td>
+      <td>
+        <div class="strong">《{{ g.source_name }}》</div>
+        <div class="small muted">禁用段 #{{ g.forbidden_id }}{% if g.forbidden_note %} · {{ g.forbidden_note }}{% endif %}</div>
+      </td>
+      <td class="mono">{{ g.src_lo|fmt }} – {{ g.src_hi|fmt }}</td>
+      <td class="small">
+        引用 #{{ g.reference_id }}<br>
+        <span class="mono muted">{{ g.ref_src_start|fmt }}–{{ g.ref_src_end|fmt }}</span>
+        → 成片起点 <span class="mono">{{ g.ref_film_start|fmt }}</span>
+      </td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="6" class="empty-ok">✓ 没有漏修时段：画面与声音的禁用区间均已被对应修补覆盖</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{# 状态徽章 #}
+{% macro status_badge(audit) %}
+  {% if audit.deliverable %}
+    <span class="badge badge-ok">● 无缺口 · 可交片</span>
+  {% else %}
+    <span class="badge badge-danger">● {{ audit.gap_count }} 处漏修 · 不可交片</span>
+  {% endif %}
+{% endmacro %}

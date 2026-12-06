@@ -1,0 +1,24 @@
+services:
+  oral-history-audit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: oral-history-audit:latest
+    container_name: oral-history-audit
+    ports:
+      - "8000:8000"
+    environment:
+      # SQLite 数据库放在挂载卷中，容器重建后数据不丢
+      AUDIT_DB: /data/audit.db
+      # 生产部署请改成随机值；本地核对使用默认值即可
+      SECRET_KEY: ${SECRET_KEY:-oral-history-audit-local-dev-secret}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3); sys.exit(0 if r.status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s

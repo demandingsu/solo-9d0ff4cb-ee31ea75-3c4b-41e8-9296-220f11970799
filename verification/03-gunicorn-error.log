@@ -1,0 +1,10 @@
+[2026-12-06 08:04:07 +0000] [610] [INFO] Starting gunicorn 27.0.1
+[2026-12-06 08:04:07 +0000] [610] [INFO] Listening at: http://127.0.0.1:8000 (610)
+[2026-12-06 08:04:07 +0000] [610] [INFO] Using worker: sync
+[2026-12-06 08:04:07 +0000] [611] [INFO] Booting worker with pid: 611
+[2026-12-06 08:04:07 +0000] [612] [INFO] Booting worker with pid: 612
+[2026-12-06 08:04:07 +0000] [610] [ERROR] Control server error: [Errno 13] Permission denied: '/home/node/.gunicorn'
+[2026-12-06 08:12:44 +0000] [610] [INFO] Handling signal: term
+[2026-12-06 08:12:44 +0000] [611] [INFO] Worker exiting (pid: 611)
+[2026-12-06 08:12:44 +0000] [612] [INFO] Worker exiting (pid: 612)
+[2026-12-06 08:12:44 +0000] [610] [INFO] Shutting down: Master

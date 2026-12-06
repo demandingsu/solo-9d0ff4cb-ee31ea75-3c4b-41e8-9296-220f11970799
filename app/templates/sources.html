@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}原素材与禁用段 · 口述史撤回核对台{% endblock %}
+{% block content %}
+<h1>原素材与撤回禁用段</h1>
+<p class="lead">登记访谈原素材（可选填时长），并把受访者撤回的内容标成<b>原片画段</b>（画面不得出现）或<b>原片声段</b>（声音不得出现）。时间均为原素材时间轴。</p>
+
+<section class="card">
+  <h2>登记新原素材</h2>
+  <form method="post" action="{{ url_for('web.create_source') }}" class="form-grid">
+    <label class="field">
+      <span>素材名称 *</span>
+      <input type="text" name="name" required placeholder="例如：2026-11-02 访谈主素材 A（机位1）">
+    </label>
+    <label class="field field-narrow">
+      <span>时长（可选）</span>
+      <input type="text" name="duration" placeholder="如 42:10 或 2530">
+    </label>
+    <label class="field grow">
+      <span>备注</span>
+      <input type="text" name="note" placeholder="素材来源、文件编号等">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">登记素材</button>
+    </div>
+  </form>
+</section>
+
+{% if not source_blocks %}
+<section class="card empty-state"><p>尚无原素材，请先登记。</p></section>
+{% endif %}
+
+{% for block in source_blocks %}
+{% set s = block.source %}
+<section class="card source-card">
+  <div class="source-head">
+    <div>
+      <h2>《{{ s.name }}》 <span class="muted small">#{{ s.id }}</span></h2>
+      <div class="meta small muted">
+        {% if s.duration %}时长 {{ s.duration|fmt }}{% else %}未填时长{% endif %}
+        · 已被 {{ block.ref_count }} 条版本引用使用
+        {% if s.note %} · {{ s.note }}{% endif %}
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('web.delete_source', sid=s.id) }}"
+          onsubmit="return confirm('确认删除原素材《{{ s.name }}》及其全部禁用段？已被引用时会被阻止。');">
+      <button class="btn btn-danger-ghost btn-sm" type="submit">删除素材</button>
+    </form>
+  </div>
+
+  <div class="forbidden-list">
+    {% for f in block.forbidden %}
+    <div class="forbidden-item kind-{{ f.kind }}">
+      <span class="badge badge-{{ f.kind }}">{{ '画段·禁用画面' if f.kind == 'video' else '声段·禁用声音' }}</span>
+      <span class="mono strong">{{ f.src_start|fmt }} – {{ f.src_end|fmt }}</span>
+      <span class="small muted">时长 {{ (f.src_end - f.src_start)|fmt_dur }}</span>
+      <span class="small">{{ f.note or '（无说明）' }}</span>
+      <form method="post" action="{{ url_for('web.delete_forbidden', fid=f.id) }}" class="inline-form"
+            onsubmit="return confirm('删除该禁用段？相关缺口将不再计算。');">
+        <button class="link-btn danger" type="submit">删除</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="muted small">尚未标记任何禁用段。</div>
+    {% endfor %}
+  </div>
+
+  <form method="post" action="{{ url_for('web.add_forbidden', sid=s.id) }}" class="form-inline forbidden-form">
+    <label class="field field-narrow">
+      <span>类型</span>
+      <select name="kind">
+        <option value="video">画段（撤回画面，需打码）</option>
+        <option value="audio">声段（撤回声音，需消音）</option>
+      </select>
+    </label>
+    <label class="field field-narrow">
+      <span>原片起点</span>
+      <input type="text" name="src_start" required placeholder="12:30.000">
+    </label>
+    <label class="field field-narrow">
+      <span>原片终点</span>
+      <input type="text" name="src_end" required placeholder="12:48.500">
+    </label>
+    <label class="field grow">
+      <span>撤回原因 / 说明</span>
+      <input type="text" name="note" placeholder="例如：受访者要求撤去提及第三方姓名的陈述">
+    </label>
+    <button class="btn btn-secondary" type="submit">添加禁用段</button>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}核对总览 · 口述史撤回核对台{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>受访者撤回片段 · 正片 / 预告漏修核对</h1>
+  <p class="lead">
+    逐次录入声画引用的<b>原素材、原片起止、成片起点</b>（均按原速）；
+    标记原片禁用<b>画段 / 声段</b>，登记成片上已做的<b>打码 / 消音</b>。
+    系统逐版计算仍漏修的成片时段与原片出处，<b>无缺口才标记可交片</b>。
+  </p>
+  <div class="rule-strip">
+    <span><i class="dot dot-video"></i>画段 → 只认打码</span>
+    <span><i class="dot dot-audio"></i>声段 → 只认消音</span>
+    <span>改剪继承：成片位置 + 原片出处均未变才保留修补</span>
+  </div>
+</section>
+
+<section class="stat-grid">
+  <div class="stat-card"><div class="stat-num">{{ stats.versions }}</div><div class="stat-label">剪辑版本</div></div>
+  <div class="stat-card stat-ok"><div class="stat-num">{{ stats.deliverable }}</div><div class="stat-label">可交片版本</div></div>
+  <div class="stat-card stat-danger"><div class="stat-num">{{ stats.gaps }}</div><div class="stat-label">漏修时段（处）</div></div>
+  <div class="stat-card"><div class="stat-num">{{ stats.video }} / {{ stats.audio }}</div><div class="stat-label">画面漏打码 / 声音漏消音</div></div>
+  <div class="stat-card"><div class="stat-num">{{ stats.sources }}</div><div class="stat-label">登记原素材</div></div>
+</section>
+
+<section class="card">
+  <h2>新建剪辑版本</h2>
+  <form method="post" action="{{ url_for('web.create_version') }}" class="form-inline">
+    <label class="field grow">
+      <span>版本名称</span>
+      <input type="text" name="name" placeholder="例如：v3 精剪（撤回段重剪）" required>
+    </label>
+    <label class="field">
+      <span>从母版复制（可选）</span>
+      <select name="clone_from">
+        <option value="">— 空白版本，手工逐次录入 —</option>
+        {% for a in audits %}
+        <option value="{{ a.version.id }}">#{{ a.version.id }} {{ a.version.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit">创建版本</button>
+  </form>
+  <p class="hint">
+    选择母版会复制全部引用与修补（坐标一致即继承）；之后在新版本里<b>删除引用即为“剪掉”</b>，
+    重新录入的引用不带修补，必须重新登记。也可以在版本页用“按坐标继承”从任意旧版带回匹配的修补。
+  </p>
+</section>
+
+<h2 class="section-title">逐版核对结果</h2>
+
+{% if not audits %}
+<section class="card empty-state">
+  <p>还没有剪辑版本。先到 <a href="{{ url_for('web.sources_page') }}">原素材与禁用段</a> 登记素材和撤回禁用区间，再创建版本录入引用。</p>
+</section>
+{% endif %}
+
+{% for a in audits %}
+<section class="card version-block" id="version-{{ a.version.id }}">
+  <div class="version-head">
+    <div>
+      <h3>
+        <a href="{{ url_for('web.version_detail', vid=a.version.id) }}">
+          #{{ a.version.id }} {{ a.version.name }}
+        </a>
+        {{ m.status_badge(a) }}
+      </h3>
+      <div class="meta small muted">
+        创建于 {{ a.version.created_at }}
+        {% if a.version.parent_id %} · 母版 #{{ a.version.parent_id }}{% endif %}
+        · 引用 {{ a.refs|length }} 条
+        · 画面缺口 {{ a.video_gap_count }} 处 / {{ a.missing_video_seconds|fmt_dur }}
+        · 声音缺口 {{ a.audio_gap_count }} 处 / {{ a.missing_audio_seconds|fmt_dur }}
+      </div>
+    </div>
+    <div class="version-actions">
+      <a class="btn btn-primary btn-sm" href="{{ url_for('web.version_detail', vid=a.version.id) }}">打开核对页 →</a>
+      <form method="post" action="{{ url_for('web.delete_version', vid=a.version.id) }}"
+            onsubmit="return confirm('确认删除版本 #{{ a.version.id }}「{{ a.version.name }}」？其引用与修补将一并删除。');">
+        <button class="btn btn-danger-ghost btn-sm" type="submit">删除</button>
+      </form>
+    </div>
+  </div>
+
+  {% if a.warnings %}
+  <div class="warnings">
+    {% for w in a.warnings %}<div class="warning-line">⚠ {{ w.message }}</div>{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="gap-title">漏修清单（成片时段 + 原片出处）</div>
+  {{ m.gap_table(a.gaps) }}
+</section>
+{% endfor %}
+{% endblock %}

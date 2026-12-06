@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.2.0, pluggy-1.7.0 -- /workspace/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /workspace
+configfile: pytest.ini
+testpaths: tests
+collecting ... collected 11 items
+
+tests/test_audit.py::test_time_parse_and_format PASSED                   [  9%]
+tests/test_audit.py::test_full_loop_deliverable_only_when_both_kinds_covered PASSED [ 18%]
+tests/test_audit.py::test_partial_coverage_and_union PASSED              [ 27%]
+tests/test_audit.py::test_repairs_scoped_per_reference_not_cross_cover PASSED [ 36%]
+tests/test_audit.py::test_duplicate_references_each_occurrence_needs_own_repair PASSED [ 45%]
+tests/test_audit.py::test_exact_duplicate_rows_allowed_and_flagged PASSED [ 54%]
+tests/test_audit.py::test_inherit_only_carries_unchanged_coordinate_repairs PASSED [ 63%]
+tests/test_audit.py::test_fork_delete_and_readd_must_reregister PASSED   [ 72%]
+tests/test_audit.py::test_inherit_rejects_same_version PASSED            [ 81%]
+tests/test_audit.py::test_validation_errors PASSED                       [ 90%]
+tests/test_audit.py::test_html_pages_render_and_form_flow PASSED         [100%]
+
+============================== 11 passed in 1.14s ==============================

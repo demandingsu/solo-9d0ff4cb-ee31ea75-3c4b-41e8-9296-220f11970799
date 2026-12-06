@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# 本地虚拟环境与工具
+.venv/
+.tools/
+.home/
+
+# 本地数据库与运行数据（Compose 挂载 ./data 到 /data）
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# 系统/编辑器
+.DS_Store
+.idea/
+.vscode/

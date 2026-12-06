@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}口述史撤回核对台{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="{{ url_for('web.dashboard') }}">
+      <span class="brand-mark">审</span>
+      <span>口述史撤回 · 漏修核对台</span>
+    </a>
+    <nav class="nav">
+      <a href="{{ url_for('web.dashboard') }}" class="{% if active == 'dashboard' %}active{% endif %}">核对总览</a>
+      <a href="{{ url_for('web.sources_page') }}" class="{% if active == 'sources' %}active{% endif %}">原素材与禁用段</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap page">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    原速映射：成片时间 = 成片起点 +（原片时间 − 原片入点）；打码只抵画面段，消音只抵声音段；
+    改剪继承仅保留“成片位置与原片出处均未变”的修补。
+  </div>
+</footer>
+</body>
+</html>

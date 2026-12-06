@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}版本 #{{ audit.version.id }} {{ audit.version.name }} · 核对台{% endblock %}
+{% block content %}
+<div class="breadcrumb">
+  <a href="{{ url_for('web.dashboard') }}">← 核对总览</a>
+</div>
+
+<section class="card version-hero">
+  <div class="version-head">
+    <div>
+      <h1>#{{ audit.version.id }} {{ audit.version.name }}</h1>
+      <div class="meta small muted">
+        创建于 {{ audit.version.created_at }}
+        {% if audit.version.parent_id %} · 母版版本 #{{ audit.version.parent_id }}{% endif %}
+      </div>
+    </div>
+    <div class="version-actions">
+      <form method="post" action="{{ url_for('web.create_version') }}">
+        <input type="hidden" name="clone_from" value="{{ audit.version.id }}">
+        <input type="hidden" name="name" value="{{ audit.version.name }} 改剪副本">
+        <button class="btn btn-primary" type="submit">据此版新建改剪版本</button>
+      </form>
+      <form method="post" action="{{ url_for('web.delete_version', vid=audit.version.id) }}"
+            onsubmit="return confirm('确认删除版本 #{{ audit.version.id }}？');">
+        <button class="btn btn-danger-ghost" type="submit">删除此版</button>
+      </form>
+    </div>
+  </div>
+
+  {% if audit.deliverable %}
+  <div class="banner banner-ok">
+    <span class="banner-icon">✓</span>
+    <div><b>无缺口，本版可交片。</b>所有原片禁用画段均有打码覆盖、所有禁用声段均有消音覆盖。</div>
+  </div>
+  {% else %}
+  <div class="banner banner-danger">
+    <span class="banner-icon">✗</span>
+    <div>
+      <b>本版尚不可交片：{{ audit.gap_count }} 处漏修</b>
+      （画面漏打码 {{ audit.video_gap_count }} 处 / 共 {{ audit.missing_video_seconds|fmt_dur }}；
+      声音漏消音 {{ audit.audio_gap_count }} 处 / 共 {{ audit.missing_audio_seconds|fmt_dur }}）。
+      请在下方按引用登记打码 / 消音，或使用“按漏段一键补登”。
+    </div>
+  </div>
+  {% endif %}
+
+  {% for w in audit.warnings %}
+  <div class="warning-line">⚠ {{ w.message }}</div>
+  {% endfor %}
+</section>
+
+{# ---------------- 修补继承报告 ---------------- #}
+{% if audit.carry_report %}
+<section class="card" id="carry-report">
+  <h2>修补继承记录</h2>
+  {% set r = audit.carry_report %}
+  <p class="hint">
+    方式：{% if r.mode == 'fork' %}复制母版{% else %}按坐标继承{% endif %}
+    ；来源：#{{ r.from_version_id }} {{ r.from_version_name }}；时间：{{ r.at }}。
+    {{ r.message }}
+  </p>
+  <div class="carry-grid">
+    <div class="carry-col carry-ok">
+      <h4>✓ 已保留修补（{{ r.carried|length }}）</h4>
+      {% for c in r.carried %}
+      <div class="carry-item">
+        <span class="badge badge-{{ c.kind }}">{{ c.kind_label }}</span>
+        <span class="mono">{{ c.film_start|fmt }}–{{ c.film_end|fmt }}</span>
+        <span class="muted small">→ 引用 #{{ c.reference_id }}{% if c.matched_reference_id %}（匹配 #{{ c.matched_reference_id }}）{% endif %}</span>
+      </div>
+      {% else %}<div class="muted small">无</div>{% endfor %}
+      {% if r.already %}
+      <h4>已存在未重复继承（{{ r.already|length }}）</h4>
+      {% for c in r.already %}
+      <div class="carry-item"><span class="mono">{{ c.film_start|fmt }}–{{ c.film_end|fmt }}</span><span class="muted small">引用 #{{ c.reference_id }}</span></div>
+      {% endfor %}
+      {% endif %}
+    </div>
+    <div class="carry-col carry-skip">
+      <h4>✗ 未继承 / 须重新登记（{{ r.skipped|length }}）</h4>
+      {% for s in r.skipped %}
+      <div class="carry-item skip">
+        <div>
+          <span class="badge badge-{{ s.kind }}">{{ s.kind_label }}</span>
+          <span class="mono">{{ s.film_start|fmt }}–{{ s.film_end|fmt }}</span>
+          <span class="small">《{{ s.source_name }}》原片 {{ s.source_range[0]|fmt }}–{{ s.source_range[1]|fmt }}，旧成片起点 {{ s.source_film_start|fmt }}</span>
+        </div>
+        <div class="small danger-text">{{ s.reason }}</div>
+      </div>
+      {% else %}<div class="muted small">无 —— 所有旧修补都找到了坐标完全一致的引用。</div>{% endfor %}
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('web.inherit_repairs', vid=audit.version.id) }}" class="form-inline inherit-form">
+    <label class="field field-narrow">
+      <span>从其他版本按坐标继承</span>
+      <select name="from_version">
+        {% for ov in other_versions %}
+        <option value="{{ ov.id }}">#{{ ov.id }} {{ ov.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-secondary" type="submit">执行继承匹配</button>
+    <span class="hint inline-hint">仅当引用的<b>原素材、原片起止、成片起点</b>四项完全一致时才带回修补。</span>
+  </form>
+</section>
+{% else %}
+<section class="card" id="carry-report">
+  <h2>从旧版继承修补</h2>
+  <form method="post" action="{{ url_for('web.inherit_repairs', vid=audit.version.id) }}" class="form-inline inherit-form">
+    <label class="field field-narrow">
+      <span>来源版本</span>
+      <select name="from_version">
+        <option value="">请选择…</option>
+        {% for ov in other_versions %}
+        <option value="{{ ov.id }}">#{{ ov.id }} {{ ov.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-secondary" type="submit">按坐标继承修补</button>
+    <span class="hint inline-hint">改剪后手工重新录入引用时用：只保留成片位置与原片出处均未变的修补；剪掉再加回（位置/出处变化或新录入）的部分不会被继承。</span>
+  </form>
+</section>
+{% endif %}
+
+{# ---------------- 漏修清单 ---------------- #}
+<section class="card">
+  <h2>逐版漏修清单</h2>
+  {{ m.gap_table(audit.gaps) }}
+</section>
+
+{# ---------------- 引用与修补 ---------------- #}
+<h2 class="section-title">声画引用与成片修补登记</h2>
+
+{% for ref in audit.refs %}
+<section class="card ref-card" id="ref-{{ ref.id }}">
+  <div class="ref-head">
+    <div>
+      <h3>
+        引用 #{{ ref.id }} · 《{{ ref.source_name }}》
+        {% if ref.duplicate %}<span class="badge badge-danger">完全重复录入（同出处同位置）</span>
+        {% elif ref.reuse_count > 1 %}<span class="badge badge-warn">同段素材重复引用 ×{{ ref.reuse_count }}（各自独立核算）</span>{% endif %}
+        {% if ref.lineage_ref_id %}<span class="badge badge-muted">复制自引用 #{{ ref.lineage_ref_id }}</span>{% endif %}
+      </h3>
+      <div class="mapping-line mono">
+        原片 <b>{{ ref.src_start|fmt }}</b> – <b>{{ ref.src_end|fmt }}</b>
+        （{{ ref.duration|fmt_dur }}）
+        → 成片起点 <b>{{ ref.film_start|fmt }}</b>
+        → 成片区间 <b>{{ ref.film_start|fmt }}</b> – <b>{{ ref.film_end|fmt }}</b>
+        <span class="badge badge-muted">原速 1:1</span>
+      </div>
+      {% if ref.note %}<div class="small muted">备注：{{ ref.note }}</div>{% endif %}
+    </div>
+    <div class="ref-actions">
+      <form method="post" action="{{ url_for('web.auto_register', rid=ref.id) }}">
+        <button class="btn btn-secondary btn-sm" type="submit">按当前漏段一键补登</button>
+      </form>
+      <form method="post" action="{{ url_for('web.delete_reference', rid=ref.id) }}"
+            onsubmit="return confirm('删除引用 #{{ ref.id }}（= 在本版剪掉该段）？其全部修补登记会一并删除，重新加回时须重新登记。');">
+        <button class="btn btn-danger-ghost btn-sm" type="submit">剪掉此引用</button>
+      </form>
+    </div>
+  </div>
+
+  <h4 class="subhead">原片禁用段在本引用上的映射与覆盖</h4>
+  {% if ref.required_items %}
+  <div class="table-scroll">
+  <table class="data-table item-table">
+    <thead><tr>
+      <th>禁用类型</th><th>原片相交区间</th><th>映射到成片</th><th>应有修补</th><th>覆盖状态</th>
+    </tr></thead>
+    <tbody>
+    {% for it in ref.required_items %}
+      <tr class="kind-{{ it.kind }}">
+        <td><span class="badge badge-{{ it.kind }}">{{ it.kind_label }}</span>
+          {% if it.forbidden_note %}<div class="small muted">{{ it.forbidden_note }}</div>{% endif %}</td>
+        <td class="mono">{{ it.src_lo|fmt }}–{{ it.src_hi|fmt }}</td>
+        <td class="mono strong">{{ it.film_lo|fmt }}–{{ it.film_hi|fmt }}</td>
+        <td><span class="badge badge-{{ it.need_repair }}">{{ it.need_repair_label }}</span></td>
+        <td>
+          {% if it.covered %}
+            <span class="covered-ok">✓ 已覆盖（修补 #{{ it.covering_repair_ids|join(', #') }}）</span>
+          {% else %}
+            {% for p in it.uncovered %}
+            <span class="uncovered-chip">漏 {{ p.film_start|fmt }}–{{ p.film_end|fmt }}（{{ p.duration|fmt_dur }}）</span>
+            {% endfor %}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted small">该引用的原片区间不与任何已标记禁用段相交，无需打码 / 消音。</p>
+  {% endif %}
+
+  <h4 class="subhead">已登记的成片修补（{{ ref.repairs|length }}）</h4>
+  <div class="table-scroll">
+  <table class="data-table repair-table">
+    <thead><tr><th style="width:90px">类型</th><th>成片区间</th><th style="width:80px">时长</th><th>说明 / 来源</th><th style="width:80px"></th></tr></thead>
+    <tbody>
+    {% for p in ref.repairs %}
+    <tr class="repair-row kind-{{ p.kind }}">
+      <td><span class="badge badge-{{ p.kind }}">{{ '打码（抵画面）' if p.kind == 'mask' else '消音（抵声音）' }}</span></td>
+      <td class="mono strong">{{ p.film_start|fmt }} – {{ p.film_end|fmt }}</td>
+      <td class="mono muted">{{ (p.film_end - p.film_start)|fmt_dur }}</td>
+      <td class="small">
+        {{ p.note or '—' }}
+        {% if p.origin_repair_id %}<span class="badge badge-muted">继承自修补 #{{ p.origin_repair_id }}</span>{% endif %}
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('web.delete_repair', pid=p.id) }}" class="inline-form"
+              onsubmit="return confirm('删除修补 #{{ p.id }}？对应缺口会重新出现。');">
+          <button class="link-btn danger" type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted small">尚未登记修补。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <form method="post" action="{{ url_for('web.add_repair', rid=ref.id) }}" class="form-inline repair-form">
+    <label class="field field-narrow">
+      <span>修补类型</span>
+      <select name="kind">
+        <option value="mask">打码（只抵画面漏段）</option>
+        <option value="mute">消音（只抵声音漏段）</option>
+      </select>
+    </label>
+    <label class="field field-narrow">
+      <span>成片起点</span>
+      <input type="text" name="film_start" required placeholder="{{ ref.film_start|fmt }} 附近">
+    </label>
+    <label class="field field-narrow">
+      <span>成片终点</span>
+      <input type="text" name="film_end" required placeholder="{{ ref.film_end|fmt }} 附近">
+    </label>
+    <label class="field grow">
+      <span>修补说明</span>
+      <input type="text" name="note" placeholder="如：脸部马赛克 / 音频已静音 -30dB">
+    </label>
+    <button class="btn btn-primary" type="submit">登记修补</button>
+  </form>
+</section>
+{% else %}
+<section class="card empty-state">
+  <p>本版还没有声画引用。请在下方逐次录入。</p>
+</section>
+{% endfor %}
+
+{# ---------------- 新增引用 ---------------- #}
+<section class="card" id="add-reference">
+  <h2>逐次录入声画引用</h2>
+  <form method="post" action="{{ url_for('web.add_reference', vid=audit.version.id) }}" class="form-grid">
+    <label class="field">
+      <span>原素材 *</span>
+      <select name="source_id" required>
+        <option value="">请选择原素材…</option>
+        {% for s in sources %}
+        <option value="{{ s.id }}">#{{ s.id }} 《{{ s.name }}》{% if s.duration %}（{{ s.duration|fmt }}）{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field field-narrow">
+      <span>原片起点 *</span>
+      <input type="text" name="src_start" required placeholder="如 00:10.000">
+    </label>
+    <label class="field field-narrow">
+      <span>原片终点 *</span>
+      <input type="text" name="src_end" required placeholder="如 00:20.000">
+    </label>
+    <label class="field field-narrow">
+      <span>成片起点 *</span>
+      <input type="text" name="film_start" required placeholder="如 01:40.000">
+    </label>
+    <label class="field grow">
+      <span>引用备注</span>
+      <input type="text" name="note" placeholder="如：正片第 2 段 / 预告 15s 版">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">录入引用（原速）</button>
+    </div>
+  </form>
+  <p class="hint">
+    同一段原素材可在本版重复引用（如正片与预告各用一次，或同一素材在不同位置出现）；
+    每个引用实例独立核算缺口与修补。时间支持秒数（<code>100</code>）、<code>mm:ss.mmm</code>、<code>hh:mm:ss.mmm</code>。
+  </p>
+</section>
+{% endblock %}
