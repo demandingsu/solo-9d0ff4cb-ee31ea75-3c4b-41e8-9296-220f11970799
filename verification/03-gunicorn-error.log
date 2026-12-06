@@ -1,10 +1,36 @@
-[2026-12-06 08:04:07 +0000] [610] [INFO] Starting gunicorn 27.0.1
-[2026-12-06 08:04:07 +0000] [610] [INFO] Listening at: http://127.0.0.1:8000 (610)
-[2026-12-06 08:04:07 +0000] [610] [INFO] Using worker: sync
-[2026-12-06 08:04:07 +0000] [611] [INFO] Booting worker with pid: 611
-[2026-12-06 08:04:07 +0000] [612] [INFO] Booting worker with pid: 612
-[2026-12-06 08:04:07 +0000] [610] [ERROR] Control server error: [Errno 13] Permission denied: '/home/node/.gunicorn'
-[2026-12-06 08:12:44 +0000] [610] [INFO] Handling signal: term
-[2026-12-06 08:12:44 +0000] [611] [INFO] Worker exiting (pid: 611)
-[2026-12-06 08:12:44 +0000] [612] [INFO] Worker exiting (pid: 612)
-[2026-12-06 08:12:44 +0000] [610] [INFO] Shutting down: Master
+[2026-12-06 18:28:06 +0000] [427] [INFO] Starting gunicorn 27.0.1
+[2026-12-06 18:28:06 +0000] [427] [INFO] Listening at: http://127.0.0.1:8000 (427)
+[2026-12-06 18:28:06 +0000] [427] [INFO] Using worker: sync
+[2026-12-06 18:28:06 +0000] [428] [INFO] Booting worker with pid: 428
+[2026-12-06 18:28:06 +0000] [429] [INFO] Booting worker with pid: 429
+[2026-12-06 18:28:06 +0000] [427] [ERROR] Control server error: [Errno 13] Permission denied: '/home/node/.gunicorn'
+[2026-12-06 18:28:46 +0000] [427] [INFO] Handling signal: term
+[2026-12-06 18:28:46 +0000] [428] [INFO] Worker exiting (pid: 428)
+[2026-12-06 18:28:46 +0000] [429] [INFO] Worker exiting (pid: 429)
+[2026-12-06 18:28:46 +0000] [427] [INFO] Shutting down: Master
+[2026-12-06 18:28:47 +0000] [445] [INFO] Starting gunicorn 27.0.1
+[2026-12-06 18:28:47 +0000] [445] [INFO] Listening at: http://127.0.0.1:8000 (445)
+[2026-12-06 18:28:47 +0000] [445] [INFO] Using worker: sync
+[2026-12-06 18:28:47 +0000] [446] [INFO] Booting worker with pid: 446
+[2026-12-06 18:28:47 +0000] [447] [INFO] Booting worker with pid: 447
+[2026-12-06 18:28:47 +0000] [445] [ERROR] Control server error: [Errno 13] Permission denied: '/home/node/.gunicorn'
+[2026-12-06 18:29:15 +0000] [445] [INFO] Handling signal: term
+[2026-12-06 18:29:15 +0000] [447] [INFO] Worker exiting (pid: 447)
+[2026-12-06 18:29:15 +0000] [446] [INFO] Worker exiting (pid: 446)
+[2026-12-06 18:29:16 +0000] [445] [INFO] Shutting down: Master
+[2026-12-06 18:29:17 +0000] [469] [INFO] Starting gunicorn 27.0.1
+[2026-12-06 18:29:17 +0000] [469] [INFO] Listening at: http://127.0.0.1:8000 (469)
+[2026-12-06 18:29:17 +0000] [469] [INFO] Using worker: sync
+[2026-12-06 18:29:17 +0000] [470] [INFO] Booting worker with pid: 470
+[2026-12-06 18:29:17 +0000] [471] [INFO] Booting worker with pid: 471
+[2026-12-06 18:29:17 +0000] [469] [ERROR] Control server error: [Errno 13] Permission denied: '/home/node/.gunicorn'
+[2026-12-06 18:34:03 +0000] [469] [INFO] Handling signal: term
+[2026-12-06 18:34:03 +0000] [470] [INFO] Worker exiting (pid: 470)
+[2026-12-06 18:34:03 +0000] [471] [INFO] Worker exiting (pid: 471)
+[2026-12-06 18:34:03 +0000] [469] [INFO] Shutting down: Master
+[2026-12-06 18:34:04 +0000] [545] [INFO] Starting gunicorn 27.0.1
+[2026-12-06 18:34:04 +0000] [545] [INFO] Listening at: http://127.0.0.1:8000 (545)
+[2026-12-06 18:34:04 +0000] [545] [INFO] Using worker: sync
+[2026-12-06 18:34:04 +0000] [546] [INFO] Booting worker with pid: 546
+[2026-12-06 18:34:04 +0000] [547] [INFO] Booting worker with pid: 547
+[2026-12-06 18:34:04 +0000] [545] [ERROR] Control server error: [Errno 13] Permission denied: '/home/node/.gunicorn'

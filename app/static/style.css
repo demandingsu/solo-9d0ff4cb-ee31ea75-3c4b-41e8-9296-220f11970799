@@ -210,3 +210,15 @@ input[type=text]:focus, select:focus { outline: 2px solid rgba(31,95,168,.25); b
   .wrap { padding: 0 14px; }
   .hero h1 { font-size: 21px; }
 }
+
+/* ---------- 展位串音核对 ---------- */
+.badge-muted { background: #eef1f5; color: #52606f; }
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.complaint-block { border-left: 4px solid var(--danger); }
+.all-overlaps { margin-top: 12px; }
+.all-overlaps summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-bottom: 8px; }
+.ref-line { padding: 3px 0; border-bottom: 1px dashed #e6ebf3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ref-line:last-child { border-bottom: none; }
+.stop-form { gap: 6px; }
+.stop-input { max-width: 130px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.flash-warn { background: var(--warn-bg); border-color: #eccf8a; color: var(--warn); }

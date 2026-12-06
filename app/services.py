@@ -135,6 +135,15 @@ def create_version(
 
 def delete_version(conn: sqlite3.Connection, version_id: int) -> None:
     _require_version(conn, version_id)
+    # 已被轮播登记快照引用的版本须保留：投诉要按原记录（含版本出处）留档查询
+    used = conn.execute(
+        "SELECT COUNT(*) AS c FROM carousels WHERE version_id = ?", (version_id,)
+    ).fetchone()["c"]
+    if used:
+        raise ValidationError(
+            f"该版本已被 {used} 条轮播登记冻结为快照（串音投诉留档需要），不能删除；"
+            "请先删除相关轮播登记。"
+        )
     conn.execute("DELETE FROM versions WHERE id = ?", (version_id,))
     conn.commit()
 

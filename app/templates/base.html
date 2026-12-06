@@ -16,6 +16,7 @@
     <nav class="nav">
       <a href="{{ url_for('web.dashboard') }}" class="{% if active == 'dashboard' %}active{% endif %}">核对总览</a>
       <a href="{{ url_for('web.sources_page') }}" class="{% if active == 'sources' %}active{% endif %}">原素材与禁用段</a>
+      <a href="{{ url_for('booth_web.booths_page') }}" class="{% if active == 'booths' %}active{% endif %}">展位串音核对</a>
     </nav>
   </div>
 </header>
@@ -37,6 +38,7 @@
   <div class="wrap">
     原速映射：成片时间 = 成片起点 +（原片时间 − 原片入点）；打码只抵画面段，消音只抵声音段；
     改剪继承仅保留“成片位置与原片出处均未变”的修补。
+    展位轮播：登记即冻结引用与消音快照，片尾空档算静音，仅首尾相接不算串音。
   </div>
 </footer>
 </body>

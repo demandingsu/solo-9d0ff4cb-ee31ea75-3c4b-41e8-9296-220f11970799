@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+{% block title %}展位轮播串音核对 · 核对台{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>相邻展位 · 轮播串音核对</h1>
+  <p class="lead">
+    为相邻两个展位各登记一次<b>轮播</b>：选择<b>已提交（无缺口、可交片）的成片版本</b>，
+    填<b>开播时刻</b>与<b>周期</b>（统一秒、可带毫秒）。周期不得短于成片，片尾空档算静音。
+    登记时冻结当时的引用与消音快照，<b>之后改剪仍按原记录查</b>；每条引用只扣自己的消音。
+    填入投诉起止，系统给出窗口内<b>最早一段两边同时有声的重叠</b>及双方成片时段、原素材出处。
+  </p>
+  <div class="rule-strip">
+    <span>周期 ≥ 成片时长，片尾空档 = 静音</span>
+    <span>消音按引用各自抵扣，打码不影响声音</span>
+    <span>停播后不再计入；仅首尾相接 = 未发现串音</span>
+    <span>快照不可变：改剪后查旧场仍得原结论</span>
+  </div>
+</section>
+
+{# ---------------- 投诉查询（置顶，最常用） ---------------- #}
+<section class="card" id="complaint">
+  <h2>串音投诉查询</h2>
+  {% if all_carousels|length < 2 %}
+  <p class="hint">至少需要两条轮播登记（相邻展位各一条）才能查询。请先在下方登记。</p>
+  {% else %}
+  <form method="post" action="{{ url_for('booth_web.query_crosstalk') }}" class="form-grid">
+    <label class="field">
+      <span>轮播 A（展位一）*</span>
+      <select name="carousel_a_id" required>
+        {% for c in all_carousels %}
+        <option value="{{ c.id }}">#{{ c.id }} {{ c.booth_name }} · 版本 #{{ c.version_id }}（开播 {{ c.start_at|fmt }} / 周期 {{ c.period|fmt_dur }}）</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>轮播 B（相邻展位）*</span>
+      <select name="carousel_b_id" required>
+        {% for c in all_carousels %}
+        <option value="{{ c.id }}">#{{ c.id }} {{ c.booth_name }} · 版本 #{{ c.version_id }}（开播 {{ c.start_at|fmt }} / 周期 {{ c.period|fmt_dur }}）</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field field-narrow">
+      <span>投诉起点（秒）*</span>
+      <input type="text" name="window_start" required placeholder="如 3600 或 01:00:00">
+    </label>
+    <label class="field field-narrow">
+      <span>投诉终点（秒）*</span>
+      <input type="text" name="window_end" required placeholder="如 3660.500">
+    </label>
+    <label class="field grow">
+      <span>投诉备注</span>
+      <input type="text" name="note" placeholder="如：14:00 观众反映两边声音叠在一起">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">查最早有声重叠</button>
+    </div>
+  </form>
+  <p class="hint">时间支持秒数（<code>14400</code>，即开播 4 小时后）、<code>mm:ss[.mmm]</code>、<code>hh:mm:ss[.mmm]</code>。可对同一对轮播反复查询，每次结果都留档。</p>
+  {% endif %}
+</section>
+
+{# ---------------- 历史投诉结果 ---------------- #}
+{% if complaints %}
+<h2 class="section-title">投诉查询留档（{{ complaints|length }}）</h2>
+{% for c in complaints %}
+<section class="card complaint-block">
+  <div class="version-head">
+    <div>
+      <h3>
+        投诉 #{{ c.id }} ·
+        <span class="badge badge-muted">{{ c.booth_a_name }} 轮播#{{ c.carousel_a_id }}</span>
+        <span class="muted">×</span>
+        <span class="badge badge-muted">{{ c.booth_b_name }} 轮播#{{ c.carousel_b_id }}</span>
+        {% if c.result.found %}
+        <span class="badge badge-danger">● 发现 {{ c.result.overlap_count }} 段串音</span>
+        {% else %}
+        <span class="badge badge-ok">● 未发现串音时段</span>
+        {% endif %}
+      </h3>
+      <div class="meta small muted">
+        投诉窗口 <span class="mono">{{ c.window_start|fmt }} – {{ c.window_end|fmt }}</span>
+        · 登记于 {{ c.created_at }}{% if c.note %} · {{ c.note }}{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if c.result.found %}
+  {% set e = c.result.earliest %}
+  <div class="banner banner-danger">
+    <span class="banner-icon">!</span>
+    <div>
+      <b>最早有声重叠（实际串音时段）：</b>
+      <span class="mono strong">{{ e.overlap_start|fmt }} – {{ e.overlap_end|fmt }}</span>
+      （时长 {{ e.duration|fmt_dur }}）。该窗口内共 {{ c.result.overlap_count }} 段重叠。
+    </div>
+  </div>
+  <div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:110px">一方</th>
+        <th style="width:120px">轮次</th>
+        <th>双方成片时段（成片时间轴）</th>
+        <th>原素材出处</th>
+        <th style="width:200px">原片对应区间</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for side in (e.side_a, e.side_b) %}
+      <tr>
+        <td><b>{{ side.booth_name }}</b><div class="small muted">轮播 #{{ side.carousel_id }}</div></td>
+        <td class="mono">第 {{ side.cycle_index }} 轮<div class="small muted">轮内 {{ side.cycle_offset_start|fmt }}–{{ side.cycle_offset_end|fmt }}</div></td>
+        <td class="mono strong">{{ side.film_start_fmt }} – {{ side.film_end_fmt }}
+          <div class="small muted">引用整片 {{ side.ref_film_start|fmt }}–{{ side.ref_film_end|fmt }}</div>
+        </td>
+        <td>
+          <div class="strong">《{{ side.source_name }}》</div>
+          <div class="small muted">引用 #{{ side.ref_id }}{% if side.ref_note %} · {{ side.ref_note }}{% endif %}</div>
+        </td>
+        <td class="mono small">{{ side.src_seg_start|fmt }} – {{ side.src_seg_end|fmt }}<div class="muted">（引用原片 {{ side.src_start|fmt }}–{{ side.src_end|fmt }}）</div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if c.result.overlaps|length > 1 %}
+  <details class="all-overlaps">
+    <summary class="small">展开窗口内全部 {{ c.result.overlaps|length }} 段重叠</summary>
+    <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr><th>#</th><th>实际重叠时段</th><th>时长</th><th>A 成片时段 / 出处</th><th>B 成片时段 / 出处</th></tr></thead>
+      <tbody>
+      {% for o in c.result.overlaps %}
+        <tr>
+          <td class="mono">{{ loop.index }}</td>
+          <td class="mono strong">{{ o.overlap_start|fmt }} – {{ o.overlap_end|fmt }}</td>
+          <td class="mono">{{ o.duration|fmt_dur }}</td>
+          <td class="small">{{ o.side_a.film_start_fmt }}–{{ o.side_a.film_end_fmt }} · 《{{ o.side_a.source_name }}》</td>
+          <td class="small">{{ o.side_b.film_start_fmt }}–{{ o.side_b.film_end_fmt }} · 《{{ o.side_b.source_name }}》</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+  {% endif %}
+  {% else %}
+  <div class="banner banner-ok">
+    <span class="banner-icon">✓</span>
+    <div><b>未发现串音时段。</b>{{ c.result.message }}</div>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+
+{# ---------------- 轮播登记 ---------------- #}
+<h2 class="section-title">展位与轮播登记</h2>
+
+<section class="card" id="register-carousel">
+  <h2>登记轮播</h2>
+  {% if not booth_blocks %}
+  <p class="hint">请先在下方新增两个相邻展位。</p>
+  {% elif not versions %}
+  <p class="hint">还没有可交片的成片版本。请先到<a href="{{ url_for('web.dashboard') }}">核对总览</a>补齐缺口。</p>
+  {% else %}
+  <form method="post" action="{{ url_for('booth_web.register_carousel') }}" class="form-grid">
+    <label class="field">
+      <span>所属展位 *</span>
+      <select name="booth_id" required>
+        {% for blk in booth_blocks %}
+        <option value="{{ blk.booth.id }}">#{{ blk.booth.id }} {{ blk.booth.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>成片版本（须可交片）*</span>
+      <select name="version_id" required>
+        {% for v in versions %}
+        <option value="{{ v.id }}" {% if not v.deliverable %}disabled{% endif %}>
+          #{{ v.id }} {{ v.name }}{% if v.deliverable %}（可交片 · 引用 {{ v.ref_count }}）{% else %}（{{ v.gap_count }} 处漏修，不可选）{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field field-narrow">
+      <span>开播时刻（秒）*</span>
+      <input type="text" name="start_at" required placeholder="如 0 或 90.250">
+    </label>
+    <label class="field field-narrow">
+      <span>周期（秒）*</span>
+      <input type="text" name="period" required placeholder="≥ 成片时长">
+    </label>
+    <label class="field field-narrow">
+      <span>停播时刻（可选，可后补）</span>
+      <input type="text" name="stop_at" placeholder="留空=持续播放">
+    </label>
+    <label class="field grow">
+      <span>备注</span>
+      <input type="text" name="note" placeholder="如：A 馆入口屏 / 展会第 1 天">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">登记并冻结快照</button>
+    </div>
+  </form>
+  <p class="hint">
+    登记瞬间把版本的引用与每条引用自己的消音区间复制为不可变快照；后续在版本页改剪、删除消音或新建改剪版，
+    都不会改变本条轮播记录。下拉框中带漏修的版本不可选。
+  </p>
+  {% endif %}
+</section>
+
+{# ---------------- 各展位轮播台账 ---------------- #}
+{% for blk in booth_blocks %}
+<section class="card version-block">
+  <div class="version-head">
+    <div>
+      <h3>展位 #{{ blk.booth.id }} {{ blk.booth.name }}</h3>
+      <div class="meta small muted">{% if blk.booth.note %}{{ blk.booth.note }} · {% endif %}轮播 {{ blk.carousels|length }} 条</div>
+    </div>
+    <div class="version-actions">
+      <form method="post" action="{{ url_for('booth_web.delete_booth', bid=blk.booth.id) }}"
+            onsubmit="return confirm('确认删除展位「{{ blk.booth.name }}」？');">
+        <button class="btn btn-danger-ghost btn-sm" type="submit">删除展位</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:70px">轮播</th>
+        <th style="width:150px">开播 / 周期 / 停播</th>
+        <th>快照版本与成片时长</th>
+        <th>有声引用（扣各自消音后）</th>
+        <th style="width:230px">补记 / 清除停播</th>
+        <th style="width:80px"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in blk.carousels %}
+      <tr>
+        <td class="strong">#{{ c.id }}</td>
+        <td class="mono small">
+          开播 <b>{{ c.start_at|fmt }}</b><br>
+          周期 {{ c.period|fmt_dur }}<br>
+          停播 {% if c.stop_at is not none %}<b>{{ c.stop_at|fmt }}</b>{% else %}<span class="muted">未停播</span>{% endif %}
+        </td>
+        <td class="small">
+          版本 #{{ c.version_id }}《{{ c.snapshot.version_name }}》<br>
+          成片时长 {{ c.snapshot.film_duration|fmt_dur }} · 引用 {{ c.snapshot.refs|length }} 条
+          <div class="badge badge-muted">快照已冻结</div>
+        </td>
+        <td class="small">
+          {% for r in c.snapshot.refs %}
+          <div class="ref-line">
+            引用#{{ r.ref_id }} 《{{ r.source_name }}》成片 {{ r.film_start|fmt }}–{{ r.film_end|fmt }}
+            {% if r.mutes %}
+              <span class="badge badge-mute">消音 {{ r.mutes|length }} 段</span>
+            {% else %}
+              <span class="badge badge-ok">全程有声</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('booth_web.set_stop', cid=c.id) }}" class="form-inline stop-form">
+            <input type="text" name="stop_at" class="stop-input" placeholder="停播时刻（秒）">
+            <button class="btn btn-secondary btn-sm" type="submit">补记</button>
+          </form>
+          {% if c.stop_at is not none %}
+          <form method="post" action="{{ url_for('booth_web.set_stop', cid=c.id) }}">
+            <input type="hidden" name="clear" value="1">
+            <button class="link-btn" type="submit">清除停播、恢复计入</button>
+          </form>
+          {% endif %}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('booth_web.delete_carousel', cid=c.id) }}"
+                onsubmit="return confirm('删除轮播 #{{ c.id }}？其投诉留档会一并删除。');">
+            <button class="link-btn danger" type="submit">删除</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted small">该展位还没有轮播登记。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+<section class="card empty-state">
+  <p>还没有展位。先在下方新增两个相邻展位。</p>
+</section>
+{% endfor %}
+
+{# ---------------- 新增展位 ---------------- #}
+<section class="card">
+  <h2>新增展位</h2>
+  <form method="post" action="{{ url_for('booth_web.create_booth') }}" class="form-inline">
+    <label class="field grow">
+      <span>展位名称 *</span>
+      <input type="text" name="name" required placeholder="如：A 馆 12 号 / 东侧相邻展位">
+    </label>
+    <label class="field grow">
+      <span>备注</span>
+      <input type="text" name="note" placeholder="可选">
+    </label>
+    <button class="btn btn-primary" type="submit">新增展位</button>
+  </form>
+</section>
+{% endblock %}

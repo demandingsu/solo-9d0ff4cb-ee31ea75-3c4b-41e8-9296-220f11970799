@@ -1,8 +1,9 @@
 # 交付说明：口述史撤回 · 正片/预告漏修核对台
 
 > 交付日期：2026-12-06　技术栈：Flask 3 + SQLite + 原生 HTML/Jinja + Docker Compose
-> 结论：需求全部落地；自动化测试 **11/11 通过**、真实 HTTP 场景实测 **24/24 通过**、
-> 页面渲染冒烟 **28/28 通过**；重复引用与“剪掉再加回”两条规定场景均已实测。
+> 结论：漏修核对需求全部落地；本次新增**相邻展位轮播串音核对**（见第 7 节）。
+> 自动化测试 **23/23 通过**（漏修 11 + 串音 12）、真实 HTTP 场景实测
+> **24/24（漏修）+ 24/24（串音）通过**、页面渲染冒烟 **28/28 + 13/13 通过**。
 
 ---
 
@@ -225,3 +226,72 @@ python scripts/smoke_html.py http://127.0.0.1:8000
 7. 本次验证在运行库中产生了 `【演示】` 与 `实测-*` 数据（`./data/` 已被 `.gitignore` 忽略，
    不进入代码交付）；如需干净环境，删除 `./data` 后重新 `docker compose up` 即可自动建表。
 8. 代码与文档均未提交 git（按约定仅在用户要求时提交）；需要的话可整理为一次初始功能提交。
+
+---
+
+# 7. 新增：相邻展位轮播串音核对
+
+## 7.1 需求逐条对照
+
+| 需求（原话要点） | 实现 | 关键位置 |
+| --- | --- | --- |
+| 网页上为两边各登记一次轮播，选成片版，填开播时刻和周期，统一秒、可带毫秒 | 展位页表单 + API；时间复用 `parse_time`（秒 / `mm:ss.mmm` / `hh:mm:ss.mmm`，内部毫秒精度） | `app/routes_booth_web.py`、`app/routes_booth_api.py`、`app/timeutil.py` |
+| 周期不得短于成片，片尾空档算静音 | 登记时校验 `period ≥ 成片时长`；周期内只在 `[0, 成片时长)` 生成有声片，片尾自然无片段即静音 | `app/booth_services.py: register_carousel`、`app/crosstalk.py: audible_clips_in_window` |
+| 登记时留存同一已提交状态的引用和消音，后来改剪也按原记录查 | 仅**可交片（无缺口）版本**可登记；登记瞬间把引用与每条引用的消音冻结为不可变 JSON 快照；投诉只读快照；被引用版本禁止删除 | `app/crosstalk.py: build_snapshot`、`app/booth_services.py`、`app/services.py: delete_version` |
+| 可补记停播时刻，停播后不再计入 | `POST /api/carousels/<id>/stop`，有效播放区间截到停播；可 `clear` 恢复 | `app/booth_services.py: set_carousel_stop/clear_carousel_stop` |
+| 每条引用只扣自己的消音 | 有声片 = 引用成片区间减去**该引用自身**的 mute 修补；打码不影响声音；引用间不串抵 | `app/crosstalk.py: _audible_film_pieces`、快照按引用存 `mutes` |
+| 填投诉起止，找该时段内最早一段有声重叠 | 双指针归并求交，结果按起点排序取 `earliest`；窗口边界裁剪；零长度（首尾相接）不计 | `app/crosstalk.py: find_crosstalk/_clip_to_window` |
+| 列出实际重叠时段、双方成片时段和原素材出处 | 每个结果含绝对重叠区间/时长、双方轮次与轮内偏移、实际重叠的成片时段（附引用整片对照）、原素材名与原片对应区间 | `app/crosstalk.py: _side_detail`、`app/templates/booths.html` |
+| 只有首尾相接或没有重叠时显示未发现串音时段 | `found=False` + 固定文案；页面绿色横幅，API `message` 同义 | `find_crosstalk` 返回 `message`、`booths.html` 横幅 |
+| 投诉可能在开播几小时后，也可反复查同一对轮播 | 轮次按 `(t−开播)//周期` 取模枚举，仅枚举窗口覆盖的轮次，计算量与绝对时刻无关；每次查询写 `crosstalk_complaints` 留档 | `_cycle_for_time`、`booth_services.py: query_complaint/list_complaints` |
+| 沿用 Docker Compose 启动、网页演示 | 复用原 Dockerfile/compose，仅新增 Python 模块与模板（镜像构建无需改依赖） | `Dockerfile`、`docker-compose.yml` |
+
+## 7.2 数据模型新增（`app/db.py`，与原表同库）
+
+- `booths(id, name UNIQUE, note, created_at)`：展位。
+- `carousels(id, booth_id→booths, version_id→versions, start_at, period, stop_at, note, snapshot_json, created_at)`：
+  一次轮播登记；`snapshot_json` 为冻结的版本引用+消音快照，删展位级联删轮播。
+- `crosstalk_complaints(id, carousel_a_id, carousel_b_id→carousels, window_start, window_end, note, result_json, created_at)`：
+  投诉留档，`result_json` 保存完整求交结果；删轮播级联删其投诉。
+
+快照结构（每条引用带自己的消音）：
+
+```json
+{"version_id": 1, "version_name": "...", "film_origin": 0.0, "film_duration": 40.0,
+ "refs": [{"ref_id": 4, "source_id": 1, "source_name": "...", "src_start": 0.0, "src_end": 20.0,
+           "film_start": 0.0, "film_end": 20.0, "note": "",
+           "mutes": [{"film_start": 10.0, "film_end": 20.0, "note": "..."}]}]}
+```
+
+## 7.3 算法要点（`app/crosstalk.py`）
+
+1. **有声片段**：对快照内每条引用，用现成的 `audit.subtract_intervals` 把其成片区间减去自身消音，
+   得若干成片时间轴有声片。
+2. **周期展开（按模不逐轮）**：轮次 `k = floor((t−start_at)/period)`，只枚举投诉有效区间
+   （开播→停播，再与投诉窗口求交）覆盖到的轮次；每轮绝对区间 =
+   `start_at + k·period + (成片位置 − film_origin)`。片尾 `[成片时长, 周期)` 不产生片段。
+3. **窗口裁剪 + 双指针求交**：两边片段按绝对起点排序，归并扫描求交，交集长度 > 1ms 才计；
+   窗口边界处把片段裁到窗口内，保证“投诉时段内”语义。
+4. **出处反算（原速 1:1）**：由实际重叠绝对时间反推轮内偏移，再按
+   `成片 = 引用成片起点 + (轮内偏移 − 引用在轮内起点)`、
+   `原片 = 引用原片起点 + (成片 − 引用成片起点)` 还原双方成片时段与原素材出处。
+
+## 7.4 实测结果（本机真实执行，日志在 `verification/`）
+
+- `pytest -v`：**23 passed**，串音 12 例覆盖登记校验、跨轮重叠与出处、消音按引用隔离、
+  整条消音、片尾空档/首尾相接、停播/恢复、快照不可变（删消音+剪引用后查旧场）、
+  版本删除保护、4 小时后查询、毫秒精度、反复查询留档、HTML 表单全流程（`04-pytest.txt`）。
+- `scripts/verify_crosstalk.py` 对运行中的 gunicorn 打真实 HTTP：**24/24 通过**
+  （`06-crosstalk-e2e.txt`），三个规定实测点——跨轮有声重叠、其他引用仍有声、改剪后查旧场——全部断言。
+- 展位页 HTML 冒烟：**13/13 通过**（`07-booth-html-smoke.txt`）。
+- 原有 `verify_scenarios.py`（24/24）、`smoke_html.py`（28/28）在新代码下回归通过
+  （`02-e2e-scenarios.txt`、`05-html-smoke.txt`）。
+
+## 7.5 余项与已知边界（串音部分）
+
+1. 轮播登记后**不可修改**开播/周期/版本，只能删除重登（保证快照语义简单、留档可追溯）；
+   停播时刻可补记/清除。
+2. 串音只建模“有声/静音”二态，不计算音量大小、混响或物理隔声；声音是否真的串到隔壁由现场判断，
+   本工具给出“当时两边确实同时在放有声内容”的时段证据。
+3. 同一展位内允许登记多条轮播，但投诉查询要求两条轮播分属不同展位（同展位配对直接 400）。
+4. 投诉窗口按统一的相对秒轴（自开展起）填写；未引入日期/时区概念，跨零点展会请用连续秒数录入。

@@ -37,10 +37,14 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["fmt_dur"] = fmt_duration
 
     from .routes_api import bp as api_bp
+    from .routes_booth_api import bp as booth_api_bp
+    from .routes_booth_web import bp as booth_web_bp
     from .routes_web import bp as web_bp
 
     app.register_blueprint(web_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(booth_web_bp)
+    app.register_blueprint(booth_api_bp)
 
     @app.errorhandler(404)
     def not_found(err):

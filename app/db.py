@@ -70,6 +70,48 @@ CREATE TABLE IF NOT EXISTS repairs (
     created_at       TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_repairs_ref ON repairs(reference_id);
+
+-- ---------------------------------------------------------------------------
+-- 展位轮播串音核对
+--
+-- booths：相邻展位（两边各登记自己的轮播）。
+-- carousels：一次轮播登记。登记时选择一个“可交片（无缺口）”的成片版本，并把
+--   该版本当时的引用与消音按不可变快照（snapshot_json）冻结下来；之后版本再
+--   改剪（删引用、删消音、复制新版）都不影响本条登记，投诉始终按原记录查。
+-- crosstalk_complaints：一次投诉的起止时间与查询结果（result_json 同样留档）。
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS booths (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    note        TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS carousels (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    booth_id       INTEGER NOT NULL REFERENCES booths(id) ON DELETE CASCADE,
+    version_id     INTEGER NOT NULL REFERENCES versions(id),
+    start_at       REAL NOT NULL,           -- 开播时刻（自开展起的秒数，毫秒精度）
+    period         REAL NOT NULL,           -- 轮播周期（秒，不得短于成片时长）
+    stop_at        REAL,                    -- 停播时刻（可补记；停播后不再计入）
+    note           TEXT NOT NULL DEFAULT '',
+    snapshot_json  TEXT NOT NULL,           -- 登记时刻版本引用+消音的不可变快照
+    created_at     TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_carousels_booth ON carousels(booth_id);
+
+CREATE TABLE IF NOT EXISTS crosstalk_complaints (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    carousel_a_id   INTEGER NOT NULL REFERENCES carousels(id) ON DELETE CASCADE,
+    carousel_b_id   INTEGER NOT NULL REFERENCES carousels(id) ON DELETE CASCADE,
+    window_start    REAL NOT NULL,
+    window_end      REAL NOT NULL,
+    note            TEXT NOT NULL DEFAULT '',
+    result_json     TEXT NOT NULL,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_complaints_a ON crosstalk_complaints(carousel_a_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_b ON crosstalk_complaints(carousel_b_id);
 """
 
 

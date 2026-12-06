@@ -1,0 +1,14 @@
+[PASS] /booths 含 '展位轮播串音核对'
+[PASS] /booths 含 '冒烟展位A'
+[PASS] /booths 含 '冒烟展位B'
+[PASS] /booths 含 '登记并冻结快照'
+[PASS] /booths 含 '查最早有声重叠'
+[PASS] /booths 含 '发现 2 段串音'
+[PASS] /booths 含 '快照已冻结'
+[PASS] /booths 含 '原素材出处'
+[PASS] /booths 含 '实际串音时段'
+[PASS] /booths 含 '冒烟素材'
+[PASS] /booths 含 '补记'
+[PASS] 停播后留档显示未发现串音时段
+[PASS] 导航含展位串音核对入口
+== 展位页 HTML 冒烟：13/13 通过 ==
